@@ -53,6 +53,13 @@ td.n,th.n{text-align:right;font-family:'JetBrains Mono'}
 @keyframes sp{to{transform:rotate(360deg)}}
 .empty{text-align:center;color:var(--mut);padding:22px}
 .setup{margin-top:20px}
+.pic{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-bottom:10px}
+.pic label{display:block;font-size:10.5px;letter-spacing:1.2px;font-weight:700;color:var(--acc);margin-bottom:5px}
+select{width:100%;background:#0a080b;border:1px solid var(--line2);color:var(--tx);border-radius:11px;padding:11px 30px 11px 12px;font:600 14px Inter;outline:none;appearance:none;color-scheme:dark;
+  background-image:linear-gradient(45deg,transparent 50%,var(--acc) 50%),linear-gradient(135deg,var(--acc) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+select:focus{border-color:var(--acc)}
+.pname{font-size:12.5px;margin-top:5px;min-height:17px;color:var(--mut)}.pname.ok{color:var(--ok);font-weight:600}.pname.bad{color:var(--bad)}
+@media(max-width:520px){.pic{grid-template-columns:1fr}}
 .setup p{color:var(--mut);line-height:1.6;margin:8px 0}
 </style>
 </head>
@@ -63,6 +70,10 @@ td.n,th.n{text-align:right;font-family:'JetBrains Mono'}
 </header>
 <main>
   <div id="app" hidden>
+    <div class="pic">
+      <div><label>NIK PIC</label><input id="nik" placeholder="Ketik NIK, contoh D.08683" autocomplete="off" autocapitalize="characters"><div class="pname" id="pname">Nama muncul otomatis</div></div>
+      <div><label>AREA SO</label><select id="area"><option value="">— pilih area —</option></select></div>
+    </div>
     <div class="cam">
       <div id="reader"></div><div class="line"></div><div class="flash" id="flash"></div>
       <div class="stat" id="stat">Menyalakan kamera…</div>
@@ -73,7 +84,7 @@ td.n,th.n{text-align:right;font-family:'JetBrains Mono'}
       <button class="btn2" id="torch" hidden>🔦 Senter</button>
       <button class="btn2" id="pause">⏸ Jeda</button>
     </div>
-    <div class="msg" id="msg">Arahkan kamera ke barcode batang pada label box — otomatis tersimpan.</div>
+    <div class="msg" id="msg">Isi NIK PIC &amp; pilih AREA SO, lalu arahkan kamera ke barcode batang pada label box — otomatis tersimpan.</div>
     <div class="row"><input id="box" placeholder="atau ketik nomor box" inputmode="numeric" autocomplete="off"><button class="btn2" id="add">Tambah</button></div>
     <div class="card">
       <div class="head"><h2>INPUT SCAN WIP 1</h2><span class="pill" id="tot">0 box · 0 pcs</span></div>
@@ -126,8 +137,8 @@ let ROWS = [], PEND = new Set();
 function draw(){
   $('tot').textContent = `${nf(ROWS.length)} box · ${nf(ROWS.reduce((s,r)=>s+(+r.pcs||0),0))} pcs`;
   if (!ROWS.length) { $('t').innerHTML='<tr><td class="empty">Belum ada scan</td></tr>'; return; }
-  $('t').innerHTML = '<thead><tr><th class="n">NO</th><th>BOX</th><th>SPO</th><th>PRODUCT</th><th>WARNA</th><th>DETAIL</th><th class="n">QTY</th><th>UNIT</th><th class="n">QTY PCS</th><th></th></tr></thead><tbody>' +
-    ROWS.map(r => `<tr><td class="n">${esc(r.no)}</td><td class="mono" style="color:${r.product==='TIDAK ADA DI MASTER'?'var(--bad)':'var(--acc)'}">${esc(r.box)}</td><td>${esc(r.spo)}</td><td>${esc(r.product)}</td><td>${esc(r.warna)}</td><td>${esc(r.detail)}</td><td class="n">${esc(r.qty)}</td><td>${esc(r.unit)}</td><td class="n">${esc(r.pcs)}</td><td><button class="del" data-b="${esc(r.box)}">✕</button></td></tr>`).join('') + '</tbody>';
+  $('t').innerHTML = '<thead><tr><th class="n">NO</th><th>BOX</th><th>SPO</th><th>PRODUCT</th><th>WARNA</th><th>DETAIL</th><th class="n">QTY</th><th>UNIT</th><th class="n">QTY PCS</th><th>NIK PIC</th><th>NAMA PIC</th><th>AREA SO</th><th></th></tr></thead><tbody>' +
+    ROWS.map(r => `<tr><td class="n">${esc(r.no)}</td><td class="mono" style="color:${r.product==='TIDAK ADA DI MASTER'?'var(--bad)':'var(--acc)'}">${esc(r.box)}</td><td>${esc(r.spo)}</td><td>${esc(r.product)}</td><td>${esc(r.warna)}</td><td>${esc(r.detail)}</td><td class="n">${esc(r.qty)}</td><td>${esc(r.unit)}</td><td class="n">${esc(r.pcs)}</td><td class="mono">${esc(r.nik)}</td><td>${esc(r.pic)}</td><td>${esc(r.area)}</td><td><button class="del" data-b="${esc(r.box)}">✕</button></td></tr>`).join('') + '</tbody>';
   $('t').querySelectorAll('.del').forEach(b => b.onclick = async () => {
     if (!confirm('Hapus box ' + b.dataset.b + ' dari INPUT SCAN WIP 1?')) return;
     try { await api('hapus', { box: b.dataset.b }); await load(); msg('Box '+esc(b.dataset.b)+' dihapus'); } catch(e){ msg(esc(e.message),'bad'); }
@@ -135,18 +146,53 @@ function draw(){
 }
 async function load(){ try { ROWS = await api('list'); draw(); } catch(e){ msg(esc(e.message),'bad'); } }
 
+/* --- PIC (NIK → nama otomatis) & AREA SO --- */
+let OPSI = { mp:[], areas:[] };
+const nikKey = v => String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function findPic(v){
+  const k = nikKey(v); if (!k) return null;
+  let f = OPSI.mp.find(p => nikKey(p.nik) === k);
+  if (!f) { const d = k.replace(/\D/g,'').replace(/^0+/,''); const m = d ? OPSI.mp.filter(p => nikKey(p.nik).replace(/\D/g,'').replace(/^0+/,'') === d) : [];
+    if (m.length === 1) f = m[0]; }
+  return f || null;
+}
+function showPic(){
+  const v = $('nik').value.trim(), p = findPic(v), el = $('pname');
+  if (!v) { el.className='pname'; el.textContent='Nama muncul otomatis'; }
+  else if (p) { el.className='pname ok'; el.textContent='✓ '+p.nama+' ('+p.nik+')'; }
+  else { el.className='pname bad'; el.textContent = OPSI.mp.length ? 'NIK tidak ada di MP GUDANG JADI' : 'Memuat daftar PIC…'; }
+  return p;
+}
+async function loadOpsi(){
+  try {
+    OPSI = await api('opsi');
+    const cur = $('area').value || ls.get('fg_area') || '';
+    $('area').innerHTML = '<option value="">— pilih area —</option>' + OPSI.areas.map(a => `<option>${esc(a)}</option>`).join('');
+    if (OPSI.areas.includes(cur)) $('area').value = cur;
+    if (!$('nik').value) $('nik').value = ls.get('fg_nik') || '';
+    showPic();
+  } catch(e){ msg('Daftar PIC/area gagal dimuat: '+esc(e.message)+'. Pastikan StockOpname.gs terbaru sudah di-Deploy Versi baru.', 'bad'); }
+}
+$('nik').addEventListener('input', () => { const p = showPic(); if (p) ls.set('fg_nik', p.nik); });
+$('nik').addEventListener('blur', () => { const p = findPic($('nik').value); if (p) { $('nik').value = p.nik; showPic(); } });
+$('nik').addEventListener('keydown', e => { if (e.key==='Enter') { e.preventDefault(); $('nik').blur(); } });
+$('area').onchange = () => ls.set('fg_area', $('area').value);
+
 /* --- simpan 1 box --- */
 const clean = v => String(v||'').replace(/\s+/g,'').toUpperCase();
 async function submit(raw){
   const box = clean(raw); if (!box) return;
   if (PEND.has(box)) return;
+  const pic = findPic($('nik').value), area = $('area').value;
+  if (!pic || !area) { beep(false); flash(false);
+    msg(!pic ? 'Isi <b>NIK PIC</b> dulu sebelum scan' : 'Pilih <b>AREA SO</b> dulu sebelum scan', 'bad'); return; }
   if (ROWS.some(r => clean(r.box) === box)) { beep(false); flash(false); msg(`<b>${esc(box)}</b> sudah ada di tabel`, 'dup'); return; }
   PEND.add(box); msg(`<span class="spin"></span> Menyimpan <b>${esc(box)}</b>…`);
   try {
-    const r = await api('scan', { box });
+    const r = await api('scan', { box, nik: pic.nik, area });
     if (r.duplicate) { beep(false); flash(false); msg(`<b>${esc(box)}</b> sudah di-scan (NO ${r.no})`, 'dup'); return; }
     beep(r.found); flash(r.found); ROWS.unshift(r.row); draw();
-    msg(r.found ? `✓ <b>${esc(box)}</b> · ${esc(r.row.spo)} · ${esc(r.row.product)} · ${esc(r.row.warna)} · ${esc(r.row.detail)} · ${nf(r.row.pcs)} pcs`
+    msg(r.found ? `✓ <b>${esc(box)}</b> · ${esc(r.row.area)} · ${esc(r.row.spo)} · ${esc(r.row.product)} · ${esc(r.row.warna)} · ${esc(r.row.detail)} · ${nf(r.row.pcs)} pcs`
                 : `✕ <b>${esc(box)}</b> tidak ada di MASTER WIP 1 (tetap dicatat)`, r.found ? 'ok' : 'bad');
   } catch(e){ beep(false); msg(esc(e.message), 'bad'); }
   finally { PEND.delete(box); }
@@ -208,7 +254,7 @@ if (!API || !KEY) {
     } catch(e){ $('setMsg').innerHTML = '<span style="color:var(--bad)">Belum bisa terhubung: ' + esc(e.message) + '. Pastikan StockOpname.gs terbaru sudah di-Deploy Versi baru dengan akses Siapa saja.</span>'; }
   };
 }
-else { $('app').hidden = false; load(); startCam(); }
+else { $('app').hidden = false; loadOpsi(); load(); startCam(); }
 </script>
 </body>
 </html>
