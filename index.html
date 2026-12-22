@@ -1,4 +1,10 @@
 <!DOCTYPE html>
+<!-- ╔══════════════════════════════════════════════════════════════╗
+     ║  ✅ FILE UNTUK  GITHUB  —  repository ieadirakopo-cpu/fg-scanner ║
+     ║  Nama file di GitHub: index.html  (huruf kecil semua)           ║
+     ║  Isi: SCANNER KAMERA saja                                       ║
+     ║  ❌ JANGAN ditempel di Apps Script                              ║
+     ╚══════════════════════════════════════════════════════════════╝ -->
 <html lang="id">
 <head>
 <meta charset="utf-8">
@@ -48,11 +54,15 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}
 th{position:sticky;top:0;background:#150f15;color:var(--acc);font-size:10.5px;letter-spacing:1px;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
 td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 td.n,th.n{text-align:right;font-family:'JetBrains Mono'}
+.pend td{opacity:.55}.err td{color:var(--bad)!important}
 .del{background:none;border:0;color:var(--bad);font-size:15px;cursor:pointer}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid var(--line2);border-top-color:var(--acc);border-radius:50%;animation:sp .7s linear infinite;vertical-align:middle}
 @keyframes sp{to{transform:rotate(360deg)}}
 .empty{text-align:center;color:var(--mut);padding:22px}
 .setup{margin-top:20px}
+.wip{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;padding:4px;border:1px solid var(--line2);border-radius:14px;background:rgba(18,14,19,.85)}
+.wip button{border:0;border-radius:10px;padding:11px;font:800 14px Inter;letter-spacing:1.5px;cursor:pointer;background:transparent;color:var(--mut)}
+.wip button.on{background:var(--grad);color:#1a0710;box-shadow:0 0 18px rgba(240,166,196,.3)}
 .pic{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-bottom:10px}
 .pic label{display:block;font-size:10.5px;letter-spacing:1.2px;font-weight:700;color:var(--acc);margin-bottom:5px}
 select{width:100%;background:#0a080b;border:1px solid var(--line2);color:var(--tx);border-radius:11px;padding:11px 30px 11px 12px;font:600 14px Inter;outline:none;appearance:none;color-scheme:dark;
@@ -70,6 +80,7 @@ select:focus{border-color:var(--acc)}
 </header>
 <main>
   <div id="app" hidden>
+    <div class="wip" id="wip"><button data-w="1">WIP 1</button><button data-w="2">WIP 2</button></div>
     <div class="pic">
       <div><label>NIK PIC</label><input id="nik" placeholder="Ketik NIK, contoh D.08683" autocomplete="off" autocapitalize="characters"><div class="pname" id="pname">Nama muncul otomatis</div></div>
       <div><label>AREA SO</label><select id="area"><option value="">— pilih area —</option></select></div>
@@ -87,7 +98,7 @@ select:focus{border-color:var(--acc)}
     <div class="msg" id="msg">Isi NIK PIC &amp; pilih AREA SO, lalu arahkan kamera ke barcode batang pada label box — otomatis tersimpan.</div>
     <div class="row"><input id="box" placeholder="atau ketik nomor box" inputmode="numeric" autocomplete="off"><button class="btn2" id="add">Tambah</button></div>
     <div class="card">
-      <div class="head"><h2>INPUT SCAN WIP 1</h2><span class="pill" id="tot">0 box · 0 pcs</span></div>
+      <div class="head"><h2 id="ttl">INPUT SCAN WIP 1</h2><span class="pill" id="tot">0 box · 0 pcs</span></div>
       <div class="tbl"><table id="t"></table></div>
     </div>
   </div>
@@ -107,13 +118,15 @@ const ls = { get(k){ try{return localStorage.getItem(k)}catch(e){return null} },
 
 /* alamat API & kunci: dari link portal (?api=...&k=...), lalu disimpan di HP */
 const qs = new URLSearchParams(location.search);
+if (qs.get('wip')) ls.set('fg_wip', qs.get('wip')==='2' ? '2' : '1');
 if (qs.get('api')) { ls.set('fg_api', qs.get('api')); ls.set('fg_key', qs.get('k')||''); history.replaceState(null,'',location.pathname); }
 const DEFAULT_KEY = 'SeVsngXy5sLM2eq5PUU59hDz';   // sama dengan SO_API_KEY di StockOpname.gs
 const API = ls.get('fg_api'), KEY = ls.get('fg_key') || (API ? DEFAULT_KEY : '');
 $('back').href = API || '#';
 
+let WIP = ls.get('fg_wip') === '2' ? '2' : '1';
 async function api(action, params){
-  const u = new URL(API); u.searchParams.set('api', action); u.searchParams.set('k', KEY);
+  const u = new URL(API); u.searchParams.set('api', action); u.searchParams.set('k', KEY); u.searchParams.set('wip', WIP);
   Object.entries(params||{}).forEach(([k,v]) => u.searchParams.set(k, v));
   const r = await fetch(u.toString(), { redirect:'follow' });
   const j = await r.json();
@@ -138,13 +151,25 @@ function draw(){
   $('tot').textContent = `${nf(ROWS.length)} box · ${nf(ROWS.reduce((s,r)=>s+(+r.pcs||0),0))} pcs`;
   if (!ROWS.length) { $('t').innerHTML='<tr><td class="empty">Belum ada scan</td></tr>'; return; }
   $('t').innerHTML = '<thead><tr><th class="n">NO</th><th>BOX</th><th>SPO</th><th>PRODUCT</th><th>WARNA</th><th>DETAIL</th><th class="n">QTY</th><th>UNIT</th><th class="n">QTY PCS</th><th>NIK PIC</th><th>NAMA PIC</th><th>AREA SO</th><th></th></tr></thead><tbody>' +
-    ROWS.map(r => `<tr><td class="n">${esc(r.no)}</td><td class="mono" style="color:${r.product==='TIDAK ADA DI MASTER'?'var(--bad)':'var(--acc)'}">${esc(r.box)}</td><td>${esc(r.spo)}</td><td>${esc(r.product)}</td><td>${esc(r.warna)}</td><td>${esc(r.detail)}</td><td class="n">${esc(r.qty)}</td><td>${esc(r.unit)}</td><td class="n">${esc(r.pcs)}</td><td class="mono">${esc(r.nik)}</td><td>${esc(r.pic)}</td><td>${esc(r.area)}</td><td><button class="del" data-b="${esc(r.box)}">✕</button></td></tr>`).join('') + '</tbody>';
+    ROWS.map(r => `<tr class="${r._p?'pend':''}${r._err?' err':''}"><td class="n">${esc(r.no)}</td><td class="mono" style="color:${r.product==='TIDAK ADA DI MASTER'?'var(--bad)':'var(--acc)'}">${esc(r.box)}</td><td>${esc(r.spo)}</td><td>${esc(r.product)}</td><td>${esc(r.warna)}</td><td>${esc(r.detail)}</td><td class="n">${esc(r.qty)}</td><td>${esc(r.unit)}</td><td class="n">${esc(r.pcs)}</td><td class="mono">${esc(r.nik)}</td><td>${esc(r.pic)}</td><td>${esc(r.area)}</td><td><button class="del" data-b="${esc(r.box)}">✕</button></td></tr>`).join('') + '</tbody>';
   $('t').querySelectorAll('.del').forEach(b => b.onclick = async () => {
-    if (!confirm('Hapus box ' + b.dataset.b + ' dari INPUT SCAN WIP 1?')) return;
+    if (!confirm('Hapus box ' + b.dataset.b + ' dari INPUT SCAN WIP ' + WIP + '?')) return;
     try { await api('hapus', { box: b.dataset.b }); await load(); msg('Box '+esc(b.dataset.b)+' dihapus'); } catch(e){ msg(esc(e.message),'bad'); }
   });
 }
-async function load(){ try { ROWS = await api('list'); draw(); } catch(e){ msg(esc(e.message),'bad'); } }
+async function load(){ const w = WIP; try { const d = await api('list'); if (w === WIP) { ROWS = d; draw(); } } catch(e){ msg(esc(e.message),'bad'); } }
+
+/* --- pilih WIP 1 / WIP 2 --- */
+function setWip(w, reload){
+  WIP = w === '2' ? '2' : '1'; ls.set('fg_wip', WIP);
+  document.querySelectorAll('#wip button').forEach(b => b.classList.toggle('on', b.dataset.w === WIP));
+  $('ttl').textContent = 'INPUT SCAN WIP ' + WIP;
+  $('box').placeholder = WIP === '2' ? 'atau ketik kode OP (contoh PK26000118)' : 'atau ketik nomor box';
+  $('box').inputMode = WIP === '2' ? 'text' : 'numeric';
+  document.title = 'Scanner WIP ' + WIP + ' · Finish Good';
+  if (reload) { ROWS = []; draw(); last = { code:'', t:0 }; msg('Sekarang scan ke <b>WIP ' + WIP + '</b> (MASTER WIP ' + WIP + ' → INPUT SCAN WIP ' + WIP + ')', 'ok'); load(); }
+}
+document.querySelectorAll('#wip button').forEach(b => b.onclick = () => { if (b.dataset.w !== WIP) setWip(b.dataset.w, true); });
 
 /* --- PIC (NIK → nama otomatis) & AREA SO --- */
 let OPSI = { mp:[], areas:[] };
@@ -180,6 +205,11 @@ $('area').onchange = () => ls.set('fg_area', $('area').value);
 
 /* --- simpan 1 box --- */
 const clean = v => String(v||'').replace(/\s+/g,'').toUpperCase();
+/* data master yang sudah diketahui (dikirim server: box lain dengan SPO yang sama) → hasil langsung tampil */
+const MC = { '1': {}, '2': {} };
+function addNear(w, list){ (list||[]).forEach(a => { MC[w][a[0]] = { spo:a[1], product:a[2], warna:a[3], detail:a[4], qty:a[5], unit:a[6], pcs:a[7] }; }); }
+const info = (w, box, x) => `✓ WIP ${w} · <b>${esc(box)}</b> · ${esc(x.spo)} · ${esc(x.product)} · ${esc(x.warna)} · ${esc(x.detail)} · ${nf(x.pcs)} pcs`;
+
 async function submit(raw){
   const box = clean(raw); if (!box) return;
   if (PEND.has(box)) return;
@@ -187,14 +217,29 @@ async function submit(raw){
   if (!pic || !area) { beep(false); flash(false);
     msg(!pic ? 'Isi <b>NIK PIC</b> dulu sebelum scan' : 'Pilih <b>AREA SO</b> dulu sebelum scan', 'bad'); return; }
   if (ROWS.some(r => clean(r.box) === box)) { beep(false); flash(false); msg(`<b>${esc(box)}</b> sudah ada di tabel`, 'dup'); return; }
-  PEND.add(box); msg(`<span class="spin"></span> Menyimpan <b>${esc(box)}</b>…`);
+  const w = WIP, m = MC[w][box];
+  PEND.add(box);
+  let tmp = null;
+  if (m) {   // sudah diketahui → tampil seketika, simpan di belakang layar
+    tmp = Object.assign({ no:'…', box, nik:pic.nik, pic:pic.nama, area, _p:1 }, m);
+    ROWS.unshift(tmp); draw(); beep(true); flash(true);
+    msg(info(w, box, m) + ' <span style="color:var(--mut)">· menyimpan…</span>', 'ok');
+  } else msg(`<span class="spin"></span> Membaca <b>${esc(box)}</b>…`);
   try {
-    const r = await api('scan', { box, nik: pic.nik, area });
-    if (r.duplicate) { beep(false); flash(false); msg(`<b>${esc(box)}</b> sudah di-scan (NO ${r.no})`, 'dup'); return; }
-    beep(r.found); flash(r.found); ROWS.unshift(r.row); draw();
-    msg(r.found ? `✓ <b>${esc(box)}</b> · ${esc(r.row.area)} · ${esc(r.row.spo)} · ${esc(r.row.product)} · ${esc(r.row.warna)} · ${esc(r.row.detail)} · ${nf(r.row.pcs)} pcs`
-                : `✕ <b>${esc(box)}</b> tidak ada di MASTER WIP 1 (tetap dicatat)`, r.found ? 'ok' : 'bad');
-  } catch(e){ beep(false); msg(esc(e.message), 'bad'); }
+    const r = await api('scan', { box, nik: pic.nik, area, wip: w });
+    addNear(w, r.near);
+    if (r.duplicate) {
+      if (tmp) { ROWS = ROWS.filter(x => x !== tmp); draw(); }
+      beep(false); flash(false); msg(`<b>${esc(box)}</b> sudah di-scan (NO ${r.no})`, 'dup'); return;
+    }
+    if (tmp) { Object.assign(tmp, r.row); delete tmp._p; draw(); if ($('msg').innerHTML.includes(esc(box))) msg(info(w, box, r.row) + ' · tersimpan', 'ok'); return; }
+    beep(r.found); flash(r.found);
+    if (w === WIP) { ROWS.unshift(r.row); draw(); }
+    msg(r.found ? info(w, box, r.row) : `✕ <b>${esc(box)}</b> tidak ada di MASTER WIP ${w} (tetap dicatat)`, r.found ? 'ok' : 'bad');
+  } catch(e){
+    if (tmp) { ROWS = ROWS.filter(x => x !== tmp); draw(); }        // gagal → baris dibuang, boleh di-scan ulang
+    beep(false); flash(false); msg(`✕ <b>${esc(box)}</b> GAGAL disimpan: ${esc(e.message)} — scan ulang`, 'bad');
+  }
   finally { PEND.delete(box); }
 }
 $('box').onkeydown = e => { if (e.key==='Enter') { e.preventDefault(); submit($('box').value); $('box').value=''; $('box').blur(); } };
@@ -254,7 +299,7 @@ if (!API || !KEY) {
     } catch(e){ $('setMsg').innerHTML = '<span style="color:var(--bad)">Belum bisa terhubung: ' + esc(e.message) + '. Pastikan StockOpname.gs terbaru sudah di-Deploy Versi baru dengan akses Siapa saja.</span>'; }
   };
 }
-else { $('app').hidden = false; loadOpsi(); load(); startCam(); }
+else { $('app').hidden = false; setWip(WIP, false); loadOpsi(); load(); startCam(); }
 </script>
 </body>
 </html>
